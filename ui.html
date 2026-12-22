@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NinjaCam</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel2: #1e222b; --line: #2a2f3a;
+    --text: #e8eaf0; --muted: #8b93a5; --accent: #ff8a1f; --accent2: #ffb35c;
+    --ok: #3ddc84; --bad: #ff5d5d; --blue: #5cb8ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 14px; padding: 12px 20px;
+           border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; letter-spacing: .5px; }
+  header h1 span { color: var(--accent); }
+  .pill { padding: 3px 10px; border-radius: 999px; background: var(--panel2);
+          border: 1px solid var(--line); font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .pill.ok { color: var(--ok); border-color: #275c3d; }
+  .pill.bad { color: var(--bad); border-color: #6b2d2d; }
+  .spacer { flex: 1; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; padding: 16px 20px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted);
+             margin: 0 0 10px; font-weight: 600; }
+  .stack { display: flex; flex-direction: column; gap: 16px; }
+  .video { position: relative; background: #000; border-radius: 12px; overflow: hidden;
+           aspect-ratio: 16/9; border: 1px solid var(--line); }
+  .video img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .video .overlay { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag { background: rgba(0,0,0,.65); padding: 4px 10px; border-radius: 6px; font-size: 13px; }
+  .tag.hot { background: var(--accent); color: #111; font-weight: 700; }
+  .video .offline { position: absolute; inset: 0; display: none; place-items: center; color: var(--muted); }
+  button { background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+           border-radius: 8px; padding: 8px 12px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #111; border-color: var(--accent); font-weight: 600; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .g { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--panel2);
+       transition: all .15s; }
+  .g .ico { font-size: 26px; }
+  .g .nm { font-weight: 600; }
+  .g .how { color: var(--muted); font-size: 12px; }
+  .g.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset, 0 0 18px rgba(255,138,31,.35);
+          background: #2a2016; }
+  .j { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+  .j .how { grid-column: 1 / -1; }
+  .j .timer { color: var(--accent2); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .toggle { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; }
+  .sw { width: 42px; height: 24px; border-radius: 999px; background: #3a404d; position: relative;
+        cursor: pointer; border: none; padding: 0; }
+  .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;
+               border-radius: 50%; background: #fff; transition: left .15s; }
+  .sw.on { background: var(--accent); }
+  .sw.on::after { left: 21px; }
+  .seals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .seals button { display: flex; justify-content: space-between; padding: 7px 9px; }
+  .seals .cnt { color: var(--muted); font-size: 12px; }
+  .seals button.has .cnt { color: var(--ok); }
+  .seals button.rec { background: var(--bad); color: #fff; border-color: var(--bad); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; min-height: 28px; align-items: center; }
+  .chip { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; }
+  .chip.now { border-color: var(--accent); color: var(--accent2); }
+  .log { font-size: 12.5px; max-height: 210px; overflow: auto; }
+  .log div { display: flex; gap: 10px; padding: 3px 0; border-bottom: 1px solid #20242d; }
+  .log .t { color: var(--muted); width: 48px; flex: none; font-variant-numeric: tabular-nums; }
+  ol { margin: 6px 0 0; padding-left: 20px; color: var(--muted); }
+  ol b { color: var(--text); }
+  .status-big { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .muted { color: var(--muted); }
+  .bar { height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; margin-top: 8px; }
+  .bar i { display: block; height: 100%; background: var(--bad); width: 0; transition: width .1s; }
+  .tabs { display: flex; gap: 4px; margin-left: 10px; }
+  .tabs button { background: transparent; border-color: transparent; color: var(--muted); }
+  .tabs button.on { background: var(--panel2); border-color: var(--line); color: var(--text); }
+  .view { display: none; }
+  .view.on { display: grid; }
+  #view-catalog.on { display: block; }
+  #view-catalog { padding: 16px 20px; max-width: 1300px; }
+  .cat-intro { color: var(--muted); margin: 0 0 14px; max-width: 760px; }
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+  .filters button { padding: 5px 12px; border-radius: 999px; font-size: 13px; }
+  .filters button.on { background: var(--accent); color: #111; border-color: var(--accent); font-weight: 600; }
+  .cat-group h3 { font-size: 15px; margin: 22px 0 10px; display: flex; align-items: center; gap: 8px; }
+  .cat-group h3 .n { color: var(--muted); font-weight: 400; font-size: 13px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+  .fx { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px;
+        display: flex; flex-direction: column; gap: 8px; }
+  .fx.done { border-color: #275c3d; }
+  .fx .top { display: flex; align-items: center; gap: 10px; }
+  .fx .ico { font-size: 28px; line-height: 1; }
+  .fx .nm { font-weight: 650; font-size: 15px; }
+  .fx .desc { color: #c4c9d4; font-size: 13px; }
+  .fx .trig { font-size: 12.5px; color: var(--muted); }
+  .fx .trig b { color: var(--accent2); font-weight: 600; }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
+  .b { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .b.done { color: var(--ok); border-color: #275c3d; }
+  .b.idea { color: var(--blue); border-color: #24476b; }
+  .b.S { color: var(--ok); } .b.M { color: var(--accent2); } .b.L { color: var(--bad); }
+  .fx button { align-self: flex-start; padding: 5px 10px; font-size: 12.5px; }
+  .sources { color: var(--muted); font-size: 12.5px; margin-top: 26px; }
+  .sources a { color: var(--blue); }
+  #view-signs.on { display: block; }
+  #view-signs { padding: 16px 20px; max-width: 1400px; }
+  .live { display: grid; grid-template-columns: 220px 1fr; gap: 18px; align-items: center; }
+  @media (max-width: 700px) { .live { grid-template-columns: 1fr; } }
+  .bigsign { text-align: center; padding: 10px; border-radius: 12px; background: var(--panel2);
+             border: 1px solid var(--line); min-height: 150px; display: flex; flex-direction: column;
+             justify-content: center; }
+  .bigsign .k { font-size: 72px; line-height: 1.1; color: var(--accent2); font-family: "Yu Gothic", "Meiryo", serif; }
+  .bigsign .r { font-weight: 600; }
+  .conf { height: 8px; background: var(--panel2); border-radius: 4px; overflow: hidden; margin-top: 6px; }
+  .conf i { display: block; height: 100%; background: var(--ok); width: 0; transition: width .15s; }
+  .signs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .sg { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+        transition: all .15s; }
+  .sg img { width: 100%; aspect-ratio: 16/10; object-fit: cover; object-position: top; display: block; background: #000; }
+  .sg .noimg { width: 100%; aspect-ratio: 16/10; display: grid; place-items: center; font-size: 40px;
+               background: var(--panel2); }
+  .sg .lbl { padding: 8px 10px; display: flex; gap: 8px; align-items: baseline; }
+  .sg .kj { font-size: 22px; color: var(--accent2); font-family: "Yu Gothic", "Meiryo", serif; }
+  .sg .sv { color: var(--muted); font-size: 12px; }
+  .sg .how { padding: 0 10px 8px; color: var(--muted); font-size: 12px; }
+  .sg.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), 0 0 22px rgba(255,138,31,.45);
+           transform: translateY(-2px); }
+  .jl { display: flex; flex-direction: column; gap: 8px; }
+  .jr { display: grid; grid-template-columns: 230px 1fr auto; gap: 12px; align-items: center;
+        background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  @media (max-width: 800px) { .jr { grid-template-columns: 1fr; } }
+  .jr .jk { font-family: "Yu Gothic", "Meiryo", serif; font-size: 17px; }
+  .jr .jn { color: var(--muted); font-size: 12px; }
+  .jr.on { border-color: var(--accent); background: #2a2016; }
+  .steps { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+  .st { display: inline-flex; flex-direction: column; align-items: center; min-width: 44px; padding: 3px 6px;
+        border-radius: 7px; background: var(--panel2); border: 1px solid var(--line); }
+  .st b { font-size: 18px; font-family: "Yu Gothic", "Meiryo", serif; font-weight: 500; }
+  .st span { font-size: 10.5px; color: var(--muted); }
+  .st.done { background: #1d3a29; border-color: var(--ok); }
+  .st.done span { color: var(--ok); }
+  .st.next { border-color: var(--accent); }
+  .or { color: var(--muted); font-size: 11px; margin: 0 4px; }
+  .credit { color: var(--muted); font-size: 12.5px; margin-top: 18px; }
+  .credit a { color: var(--blue); }
+  .h2x { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 22px 0 10px; }
+  .sg { cursor: zoom-in; }
+  .sg:hover { border-color: var(--accent2); }
+  .lb { position: fixed; inset: 0; background: rgba(5,6,9,.88); display: none; z-index: 50;
+        align-items: center; justify-content: center; padding: 24px; }
+  .lb.open { display: flex; }
+  .lb-box { position: relative; max-width: min(1100px, 100%); width: 100%; background: var(--panel);
+            border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  .lb-img { background: #000; display: grid; place-items: center; overflow: hidden; cursor: zoom-in;
+            height: min(68vh, 620px); }
+  .lb-img img { max-width: 100%; max-height: 100%; object-fit: contain; transition: transform .2s; transform-origin: center; }
+  .lb-img.zoomed { cursor: zoom-out; }
+  .lb-img .noimg { font-size: 160px; }
+  .lb-info { display: flex; align-items: center; gap: 16px; padding: 14px 18px; flex-wrap: wrap; }
+  .lb-info .kj { font-size: 54px; line-height: 1; color: var(--accent2); font-family: "Yu Gothic", "Meiryo", serif; }
+  .lb-info .nm { font-size: 20px; font-weight: 700; }
+  .lb-info .how { color: var(--muted); max-width: 520px; }
+  .lb-info .used { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .lb-info .live { margin-left: auto; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line);
+                   color: var(--muted); font-size: 13px; }
+  .lb-info .live.hit { background: var(--ok); color: #0b1a10; border-color: var(--ok); font-weight: 700; }
+  .lb-nav { position: absolute; top: calc(min(68vh, 620px) / 2 - 26px); width: 52px; height: 52px; border-radius: 50%;
+            font-size: 26px; display: grid; place-items: center; background: rgba(20,22,28,.8); }
+  .lb-prev { left: 12px; } .lb-next { right: 12px; }
+  .lb-close { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 50%;
+              font-size: 20px; background: rgba(20,22,28,.8); }
+  .lb-hint { color: var(--muted); font-size: 12px; padding: 0 18px 12px; }
+  .vrow { display: grid; grid-template-columns: 1fr 1.3fr auto; gap: 6px; margin-bottom: 6px; }
+  .vrow input, .vrow select { background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+                              border-radius: 8px; padding: 7px 9px; font: inherit; min-width: 0; }
+  .vrow input:focus, .vrow select:focus { outline: none; border-color: var(--accent); }
+  .vrow button { padding: 6px 10px; }
+  .vrow .vtext { grid-column: 1 / -1; }
+  .vrow .vtext[hidden] { display: none; }
+  #extras .xg { margin-bottom: 10px; }
+  #extras .xg h3 { font-size: 12px; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
+  #extras button.on { border-color: var(--accent); background: rgba(255,140,40,.18); }
+  .vrow input.unk { border-color: #8a6a1f; }
+  .mic { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .meter { flex: 1; height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; }
+  .meter i { display: block; height: 100%; width: 0; background: var(--ok); transition: width .1s; }
+  .heard { min-height: 22px; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+  .heard b { color: var(--text); }
+  .vsaved-h { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted);
+              text-transform: uppercase; letter-spacing: .06em; margin: 10px 0 6px; }
+  .vsaved-h b { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 0 8px;
+                color: var(--text); letter-spacing: 0; }
+  #vok { color: #5ad17a; text-transform: none; letter-spacing: 0; }
+  #vsaved { display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow-y: auto; }
+  .vs { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; padding: 6px 8px;
+        background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
+  .vs.fired { border-color: var(--accent); }
+  .vs .w { font-weight: 700; }
+  .vs .a { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vs button { padding: 2px 8px; font-size: 12px; }
+  .vempty { font-size: 13px; color: var(--muted); padding: 6px 0; }
+  #extras button .kw { font-size: 11px; color: var(--accent); margin-left: 6px; }
+  .vnote { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .vnote.warn { color: #e0b453; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ninja<span>Cam</span></h1>
+  <nav class="tabs"><button data-view="control" class="on">Kontrollpanel</button>
+    <button data-view="signs">Handsigns</button>
+    <button data-view="catalog">Effektkatalog</button></nav>
+  <span class="pill" id="p-fps">– fps</span>
+  <span class="pill" id="p-cam">kamera –</span>
+  <span class="pill" id="p-vcam">virtuell kamera –</span>
+  <span class="pill" id="p-hands">0 händer</span>
+  <div class="spacer"></div>
+  <button id="quit">Avsluta</button>
+</header>
+
+<main class="view on" id="view-control">
+  <div class="stack">
+    <div class="video">
+      <img id="stream" src="/stream.mjpg" alt="Live">
+      <div class="offline" id="offline">Ingen bild – är NinjaCam igång?</div>
+      <div class="overlay" id="overlay"></div>
+    </div>
+
+    <div class="card">
+      <h2>Testa effekter (utan att göra gesten)</h2>
+      <div class="row" id="testrow">
+        <button data-test="bang">💥 BANG!</button>
+        <button data-test="confetti">🎉 Konfetti</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Extras – koppla dem till röstkommandon</h2>
+      <div id="extras"></div>
+    </div>
+
+    <div class="card">
+      <h2>Gester – en hand</h2>
+      <div class="grid" id="gestures"></div>
+    </div>
+
+    <div class="card">
+      <h2>Jutsus – gör sigillen i ordning (se fliken Handsigns)</h2>
+      <div class="grid" id="jutsus"></div>
+      <div style="margin-top:12px">
+        <div class="muted" style="margin-bottom:4px">Sigillsekvens just nu</div>
+        <div class="chips" id="seq"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h2>Skicka till Discord / Zoom / Teams</h2>
+      <div class="status-big" id="vcam-status">–</div>
+      <div class="muted" id="vcam-detail"></div>
+      <ol>
+        <li>Låt NinjaCam vara igång.</li>
+        <li>Discord: <b>Inställningar → Röst och video → Kamera</b></li>
+        <li>Välj <b>OBS Virtual Camera</b> (inte din vanliga kamera).</li>
+      </ol>
+      <div class="row" style="margin-top:10px">
+        <button id="vcam-retry">Försök ansluta igen</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Inställningar</h2>
+      <div class="toggle"><span>Gester aktiva</span><button class="sw" data-toggle="enabled"></button></div>
+      <div class="toggle"><span>Sigill i hörnet (syns i Discord)</span><button class="sw" data-toggle="show_seal_hud"></button></div>
+      <div class="toggle"><span>Spegla bilden</span><button class="sw" data-toggle="mirror"></button></div>
+      <div class="toggle"><span>Visa handskelett (bara här)</span><button class="sw" data-toggle="debug"></button></div>
+    </div>
+
+    <div class="card">
+      <h2>Röstkommandon</h2>
+      <div class="mic"><span>🎤 Mikrofon</span><button class="sw" id="mic-sw"></button>
+        <div class="meter"><i id="mic-level"></i></div></div>
+      <div class="heard" id="heard">Mikrofonen är av</div>
+      <div class="vsaved-h"><span>Sparade ord</span><b id="vcount">0</b><span id="vok"></span></div>
+      <div id="vsaved"></div>
+      <div class="vsaved-h" style="margin-top:12px"><span>Redigera</span></div>
+      <div id="vrows"></div>
+      <div class="row" style="margin-top:4px">
+        <button id="vadd">+ Lägg till ord</button>
+        <button class="primary" id="vsave">Spara</button>
+      </div>
+      <div class="vnote" id="vnote">Skriv valfritt ord eller fras och välj vad som ska hända.
+        Igenkänningen är engelsk och körs helt lokalt. Inget ljud lämnar datorn.</div>
+    </div>
+
+    <div class="card">
+      <h2>Sigill just nu</h2>
+      <div class="bigsign" id="mini-sign"><div class="k">–</div><div class="r muted">Gör ett sigill</div></div>
+      <div class="conf"><i id="mini-conf"></i></div>
+      <div class="row" style="margin-top:10px"><button id="goto-signs">Se alla sigill och jutsus →</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Händelser</h2>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+</main>
+
+<section class="view" id="view-signs">
+  <div class="card">
+    <div class="live">
+      <div>
+        <div class="bigsign" id="big-sign"><div class="k">–</div><div class="r muted">Gör ett sigill</div></div>
+        <div class="conf"><i id="big-conf"></i></div>
+      </div>
+      <div>
+        <div class="muted" style="margin-bottom:6px">Din sekvens (nollställs om du väntar mer än 3 s mellan sigillen)</div>
+        <div class="steps" id="big-seq"></div>
+        <p class="muted" style="margin:12px 0 0">Håll varje sigill tydligt framför dig, med båda händerna synliga,
+          ungefär en halv sekund. Sedan nästa. Modellen är förtränad, så du behöver inte spela in något själv.</p>
+      </div>
+    </div>
+  </div>
+  <div class="h2x">De 12 sigillen + specialsigill</div>
+  <div class="signs" id="signs"></div>
+  <div class="h2x">Jutsus – sekvenser</div>
+  <div class="jl" id="jlist"></div>
+  <div class="credit">Sigillbilder och den förtränade modellen kommer från
+    <a href="https://github.com/Kazuhito00/NARUTO-HandSignDetection" target="_blank">Kazuhito00/NARUTO-HandSignDetection</a> (MIT-licens).
+    Bilderna laddas direkt från GitHub.</div>
+</section>
+
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Sigill i stort format">
+  <div class="lb-box">
+    <div class="lb-img" id="lb-img"></div>
+    <button class="lb-nav lb-prev" id="lb-prev" aria-label="Föregående">‹</button>
+    <button class="lb-nav lb-next" id="lb-next" aria-label="Nästa">›</button>
+    <button class="lb-close" id="lb-close" aria-label="Stäng">✕</button>
+    <div class="lb-info">
+      <span class="kj" id="lb-kj"></span>
+      <div><div class="nm" id="lb-nm"></div><div class="how" id="lb-how"></div><div class="used" id="lb-used"></div></div>
+      <span class="live" id="lb-live">Gör sigillet – det lyser grönt när modellen ser det</span>
+    </div>
+    <div class="lb-hint">← → bläddra · klicka på bilden för att zooma ännu mer · Esc stänger</div>
+  </div>
+</div>
+
+<section class="view" id="view-catalog">
+  <p class="cat-intro">Allt som finns i NinjaCam idag, plus idéer på mer vi kan bygga.
+    Svårighetsgrad: <b style="color:var(--ok)">S</b> = en kväll,
+    <b style="color:var(--accent2)">M</b> = några kvällar,
+    <b style="color:var(--bad)">L</b> = större projekt.</p>
+  <div class="filters" id="filters"></div>
+  <div id="catalog"></div>
+  <div class="sources">Inspiration från:
+    <a href="https://github.com/FavorPan/naruto" target="_blank">FavorPan/naruto</a> ·
+    <a href="https://renzobenemerito.github.io/Naruto-Hand-Seals-Classification" target="_blank">Naruto Hand Seals Classification</a> ·
+    <a href="https://raw.githubusercontent.com/Kazuhito00/NARUTO-HandSignDetection/main/README_EN.md" target="_blank">Kazuhito00/NARUTO-HandSignDetection</a> ·
+    <a href="https://github.com/ben-tiki/naruto-handseal-recognition" target="_blank">ben-tiki/naruto-handseal-recognition</a> ·
+    <a href="https://developers.google.com/edge/mediapipe/solutions/vision/face_landmarker" target="_blank">MediaPipe Face Landmarker</a> ·
+    <a href="https://developers.google.com/edge/mediapipe/solutions/vision/gesture_recognizer/python" target="_blank">MediaPipe Gesture Recognizer</a> ·
+    <a href="https://enter.converge.ai/marketplace/templates/cinematic-ar-spell-simulator" target="_blank">AR Spell Simulator</a> ·
+    <a href="https://swmansion.com/blog/real-time-gesture-recognition-in-videoconferencing-4711855a1a53" target="_blank">Gestures in videoconferencing</a>
+  </div>
+</section>
+
+<script>
+const INITIAL_HASH = location.hash;
+const GESTURES = [
+  ["pistol", "👉", "Pistol", "Tumme + pekfinger. Knyck uppåt eller fäll tummen → BANG!"],
+  ["open_palm", "✋", "Rasengan", "Öppen hand mot kameran. Håll – den laddas upp."],
+  ["peace", "✌️", "Peace", "Pek- + långfinger. Regnbågsgnistor."],
+  ["point", "☝️", "Rita", "Peka (håll ½ s) eller vinkel med tumme + pekfinger (håll still 1 s) → ritläge. Böj fingret / knyt handen = lyft pennan, ✌️ = byt pensel, rita en cirkel = magisk cirkel, öppen hand 🖐 = sluta."],
+  ["thumbs_up", "👍", "Tummen upp", "Konfetti och NICE!"],
+  ["fist", "✊", "Eldnäve", "Knytnäve – den börjar brinna."],
+];
+const IMG = "https://user-images.githubusercontent.com/37477845/";
+const SIGN_IMG = {
+  rat: "95611897-6d032d00-0a9d-11eb-86c4-de1c50c0d7b6", ox: "95611906-6ffe1d80-0a9d-11eb-9054-4e68c42e52ca",
+  tiger: "95611912-712f4a80-0a9d-11eb-8cb8-fc7097e16f60", hare: "95611915-72607780-0a9d-11eb-9995-66524ce4f978",
+  dragon: "95611920-7391a480-0a9d-11eb-8e74-db39acf90f83", snake: "95611922-742a3b00-0a9d-11eb-8a21-8bdf207db9bb",
+  horse: "95611928-755b6800-0a9d-11eb-86c0-67605ffd6e9b", ram: "95611930-768c9500-0a9d-11eb-81c6-067b632dc43d",
+  monkey: "95611931-77252b80-0a9d-11eb-97d6-e3efc6f1aac3", bird: "95611935-77bdc200-0a9d-11eb-95e1-feb8bf7f61de",
+  dog: "95611936-78eeef00-0a9d-11eb-90b3-f565e4763c50", boar: "95611938-7a201c00-0a9d-11eb-9d5f-1daf2405f20f",
+  mizunoe: "95611947-7c827600-0a9d-11eb-97ae-9d7eabc58cd5", gassho: "95611943-7b514900-0a9d-11eb-97be-4fda80d17879",
+};
+// our own two-hand signs (not in the model)
+const EXTRA_SIGNS = [
+  { key: "clone", kanji: "✚", roma: "Bunshin-korset", sv: "eget",
+    how: "Pek- + långfinger på båda händerna, lagda i kors (ett +)." , ico: "✚" },
+  { key: "grip", kanji: "✊", roma: "Handledsgrepp", sv: "eget",
+    how: "Knytnäve, och andra handen öppen tätt intill (som att greppa handleden).", ico: "✊" },
+];
+const FX_ICO = { clones: "👥", fire: "🔥", fire_small: "🎇", lightning: "⚡", water: "🌊", summon: "💨", substitution: "🪵" };
+let CONFIG = { jutsus: [], signs: [] };
+let SIGNMAP = {};
+const signLabel = (k) => SIGNMAP[k] || { kanji: k, roma: k, sv: "" };
+const $ = (id) => document.getElementById(id);
+
+// ---------------------------------------------------------------- catalog
+// status: done | idea   tech: hand | face | body | seg | other   size: S | M | L
+const CATALOG = [
+  // ---- finns
+  {s:"done", t:["hand"], ico:"💥", nm:"BANG!", test:"bang",
+   trig:"Fingerpistol + knyck uppåt eller fäll tummen", desc:"Mynningsflamma, gnistor, rök, serietidnings-BANG och skakig bild."},
+  {s:"done", t:["hand"], ico:"🌀", nm:"Rasengan",
+   trig:"Öppen hand mot kameran", desc:"Blått virvlande energiklot i handflatan som växer ju längre du håller."},
+  {s:"done", t:["hand"], ico:"✍️", nm:"Rita i luften 2.0",
+   trig:"Peka ☝️ eller vinkel 👆 → ritläge", desc:"Pekfingret blir en penna med One Euro-filter (stadig utan fördröjning) och mjuka kurvor. 7 penslar (neon, eld, glitter, laser, blixt, krita, tusch) – byt med ✌️. Rita en cirkel så blir den en snurrande magisk sigillcirkel. 3D-ritning: djupet följer hur nära kameran handen är och teckningen snurrar som en skulptur när du slutar rita."},
+  {s:"done", t:["seg"], ico:"🕶️", nm:"3D-lägen",
+   trig:"Extras → 3D-lägen / röstkommando", desc:"Röd/cyan 3D-glasögon (du poppar ut ur skärmen), 3D-djup med parallax (bakgrunden rör sig mot ditt huvud), hologram med rutnätsgolv och porträttläge med suddig bakgrund."},
+  {s:"done", t:["face"], ico:"🎩", nm:"Accessoarer i 3D",
+   trig:"Extras → Accessoarer", desc:"Huvudets vinkel räknas ut (solvePnP) så hattar och glasögon vrids i perspektiv när du vrider huvudet. Vid kraftig profil används 2D-placering."},
+  {s:"done", t:["hand"], ico:"✨", nm:"Regnbågsgnistor",
+   trig:"Peace-tecken", desc:"Färgskiftande gnistor sprutar från fingertopparna."},
+  {s:"done", t:["hand"], ico:"🎉", nm:"Konfetti", test:"confetti",
+   trig:"Tummen upp", desc:"Konfettiexplosion med fysik och ett \"NICE!\"."},
+  {s:"done", t:["hand"], ico:"✊", nm:"Eldnäve",
+   trig:"Knytnäve", desc:"Lågor stiger upp från näven."},
+  {s:"done", t:["hand","seg"], ico:"👥", nm:"Kage Bunshin", test:"kage_bunshin",
+   trig:"Bunshin-korset, eller Hitsuji → Mi → Tora", desc:"Fyra skuggkloner av dig dyker upp i rökpuffar. Klonerna får också dina effekter."},
+  {s:"done", t:["hand"], ico:"🔥", nm:"Katon: Goukakyuu", test:"katon",
+   trig:"Mi → Hitsuji → Saru → I → Uma → Tora (eller kort: Uma → Tora)", desc:"Stort eldklot mellan händerna, orange ton över bilden och kanji-titel."},
+  {s:"done", t:["hand"], ico:"🐉", nm:"Katon: Ryuuka", test:"ryuuka",
+   trig:"Mi → Tatsu → U → Tora", desc:"Drakeld med samma eldklot i rödare ton."},
+  {s:"done", t:["hand"], ico:"🎇", nm:"Katon: Housenka", test:"housenka",
+   trig:"Ne → Tora → Inu → Ushi → U → Tora", desc:"Massor av små eldklot som flyger ut åt alla håll."},
+  {s:"done", t:["hand"], ico:"⚡", nm:"Chidori", test:"chidori",
+   trig:"Ushi → U → Saru, eller knytnäve mot öppen hand", desc:"Blixtar som sprakar runt handen och följer den i 6 s."},
+  {s:"done", t:["hand"], ico:"🌊", nm:"Suiton: Suiranha / Suikoudan", test:"suiranha",
+   trig:"Tatsu → Tora → U (Suiranha)", desc:"Vattenkaskad med droppar som sprutar ut och faller med gravitation."},
+  {s:"done", t:["hand"], ico:"💨", nm:"Kuchiyose", test:"kuchiyose",
+   trig:"Inu → I → Tori → Saru → Hitsuji", desc:"Enorm rökexplosion underifrån och skakande bild."},
+  {s:"done", t:["hand","seg"], ico:"🪵", nm:"Kawarimi", test:"kawarimi",
+   trig:"Hitsuji → I → Ushi → Inu → Mi", desc:"Du försvinner i tät rök och en trästock faller ner i ditt ställe."},
+  {s:"done", t:["hand","other"], ico:"🧠", nm:"Riktiga handsigns",
+   trig:"Fliken Handsigns", desc:"Förtränad modell som känner igen alla 12 sigill + Mizunoe och Gasshō. Ingen inspelning behövs."},
+  {s:"done", t:["other"], ico:"📡", nm:"Virtuell kamera",
+   trig:"Välj \"OBS Virtual Camera\" i Discord", desc:"Allt skickas vidare till Discord, Zoom, Teams och OBS."},
+
+  // ---- idéer: händer
+  {s:"idea", z:"S", t:["hand"], ico:"🖌️", nm:"Neonmålning i luften",
+   trig:"Peka med pekfingret, nyp för att sudda", desc:"Pekfingret lämnar glödande neonspår som långsamt bleknar. Skriv i luften under samtal."},
+  {s:"idea", z:"S", t:["hand"], ico:"💕", nm:"Hjärtan",
+   trig:"Forma ett hjärta med båda händerna", desc:"Hjärtan flyger ut från händerna och svävar uppåt."},
+  {s:"idea", z:"S", t:["hand"], ico:"🪟", nm:"Glasspricka",
+   trig:"Efter BANG!", desc:"Kulhål och sprucken glaseffekt där skottet \"träffar\" skärmen, som sakta försvinner."},
+  {s:"idea", z:"S", t:["hand"], ico:"🛡️", nm:"Energisköld",
+   trig:"Båda handflatorna framåt", desc:"Hexagonalt glödande sköldmönster framför händerna som krusar sig när du rör dem."},
+  {s:"idea", z:"S", t:["hand"], ico:"🙈", nm:"Auto-censur",
+   trig:"Långfingret 😏", desc:"Handen pixelas automatiskt med en \"CENSUR\"-stämpel. Bra i jobbmöten."},
+  {s:"idea", z:"M", t:["hand"], ico:"🔵", nm:"Energistråle",
+   trig:"Kupade händer ihop vid bröstet, laddar, stöt framåt", desc:"Laddar ett glödande klot mellan händerna. När händerna skjuts mot kameran (de växer i bild) avfyras en stråle över hela skärmen."},
+  {s:"idea", z:"M", t:["hand"], ico:"🪄", nm:"Telekinesi",
+   trig:"Nyp tumme + pekfinger", desc:"Plocka upp och kasta flytande objekt (stenar, kunai, emoji) med fysik."},
+  {s:"idea", z:"L", t:["hand","seg"], ico:"🌀", nm:"Gnistportal",
+   trig:"Rita en cirkel i luften med pekfingret", desc:"En roterande gnistring öppnas och visar en annan värld inuti (bakgrundsbild)."},
+
+  // ---- idéer: segmentering
+  {s:"idea", z:"M", t:["hand","seg"], ico:"🫰", nm:"Upplösning i damm",
+   trig:"Knäpp med fingrarna", desc:"Du sönderfaller i partiklar som blåser bort, och kommer tillbaka efter några sekunder."},
+  {s:"idea", z:"M", t:["hand","seg"], ico:"🪵", nm:"Kawarimi (byt mot trästock)",
+   trig:"Nytt sigill eller sekvens", desc:"Rökpuff och du ersätts av en trästock. Klassisk ninjaflykt mitt i mötet."},
+  {s:"idea", z:"M", t:["hand","seg"], ico:"🏔️", nm:"Kuchiyose: byt värld",
+   trig:"Handen mot \"marken\" (nedre kanten)", desc:"Rökexplosion och bakgrunden byts till skog, vulkan eller en ninjaby bakom dig."},
+
+  // ---- idéer: ansikte (MediaPipe Face Landmarker + blendshapes)
+  {s:"idea", z:"M", t:["face"], ico:"🔥", nm:"Eld ur munnen",
+   trig:"Tiger-sigill + öppna munnen", desc:"Katon som i animen: elden sprutar ur munnen i stället för mellan händerna."},
+  {s:"idea", z:"M", t:["face"], ico:"👁️", nm:"Röda ninjaögon",
+   trig:"Blinka två gånger snabbt", desc:"Glödande röda ögon med roterande mönster som följer dina pupiller."},
+  {s:"idea", z:"S", t:["face"], ico:"❗", nm:"Anime-reaktioner",
+   trig:"Höj ögonbrynen / rynka pannan / le stort", desc:"Utropstecken, svettdroppe, ilsket kryss eller rodnade kinder dyker upp vid huvudet."},
+  {s:"idea", z:"S", t:["face"], ico:"✨", nm:"Ögonglimt",
+   trig:"Blinka med ett öga", desc:"En liten stjärnglimt och ett \"pling\" vid ögat."},
+
+  // ---- idéer: kropp (MediaPipe Pose)
+  {s:"idea", z:"M", t:["body"], ico:"☄️", nm:"Jätteklot ovanför huvudet",
+   trig:"Båda armarna rakt upp", desc:"Ett enormt energiklot samlas ovanför dig medan du håller armarna uppe."},
+  {s:"idea", z:"M", t:["body"], ico:"🌊", nm:"Chakra-aura",
+   trig:"Spänn armarna (\"power up\")", desc:"En flammande aura runt hela kroppen, byggd på segmenteringsmasken."},
+
+  // ---- idéer: övrigt
+  {s:"idea", z:"S", t:["other","seg"], ico:"❄️", nm:"Jul-läge",
+   trig:"Knapp i panelen", desc:"Snö som faller och landar på huvud och axlar. Det är ju december!"},
+  {s:"idea", z:"M", t:["other"], ico:"🔊", nm:"Ljudeffekter",
+   trig:"Automatiskt med varje effekt", desc:"Pang, sprakande blixtar och rökpuffar. Lokalt först, sedan till Discord via en virtuell mikrofon."},
+  {s:"idea", z:"L", t:["other"], ico:"🗣️", nm:"Röstkommandon",
+   trig:"Ropa \"RASENGAN!\"", desc:"Taligenkänning som triggar jutsus, eller förstärker dem när du både gör sigillet och ropar."},
+];
+const TECH = {hand:"✋ Händer", face:"🙂 Ansikte", body:"🧍 Kropp", seg:"✂️ Segmentering", other:"⚙️ Övrigt"};
+const FILTERS = [["all","Alla"],["done","Finns nu"],["idea","Idéer"],["hand","Händer"],["face","Ansikte"],
+                 ["body","Kropp"],["seg","Segmentering"],["S","Lätta (S)"]];
+let curFilter = "all";
+function renderCatalog() {
+  $("filters").innerHTML = FILTERS.map(([k, n]) =>
+    `<button data-f="${k}" class="${k === curFilter ? "on" : ""}">${n}</button>`).join("");
+  $("filters").querySelectorAll("button").forEach(b => b.onclick = () => { curFilter = b.dataset.f; renderCatalog(); });
+  const match = (e) => curFilter === "all" || e.s === curFilter || e.z === curFilter || e.t.includes(curFilter);
+  const card = (e) => `<div class="fx ${e.s}">
+      <div class="top"><span class="ico">${e.ico}</span><span class="nm">${e.nm}</span></div>
+      <div class="trig">Trigger: <b>${e.trig}</b></div>
+      <div class="desc">${e.desc}</div>
+      <div class="badges">
+        <span class="b ${e.s}">${e.s === "done" ? "✓ Finns" : "💡 Idé"}</span>
+        ${e.z ? `<span class="b ${e.z}">Storlek ${e.z}</span>` : ""}
+        ${e.t.map(t => `<span class="b">${TECH[t]}</span>`).join("")}
+      </div>
+      ${e.test ? `<button data-test2="${e.test}">▶ Testa nu</button>` : ""}
+    </div>`;
+  const groups = [["done", "✅ Finns nu"], ["idea", "💡 Idéer att bygga"]];
+  $("catalog").innerHTML = groups.map(([s, title]) => {
+    const items = CATALOG.filter(e => e.s === s && match(e));
+    if (!items.length) return "";
+    return `<div class="cat-group"><h3>${title} <span class="n">${items.length} st</span></h3>
+            <div class="cards">${items.map(card).join("")}</div></div>`;
+  }).join("");
+  $("catalog").querySelectorAll("[data-test2]").forEach(b => b.onclick = () => cmd("test", b.dataset.test2));
+}
+document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("[data-view]").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "view-" + b.dataset.view));
+  history.replaceState(null, "", "#" + b.dataset.view);
+});
+{ const v = location.hash.slice(1).split("/")[0]; const b = document.querySelector(`[data-view="${v}"]`); if (b) b.click(); }
+
+$("gestures").innerHTML = GESTURES.map(([k, i, n, h]) =>
+  `<div class="g" id="g-${k}"><div class="ico">${i}</div><div class="nm">${n}</div><div class="how">${h}</div></div>`).join("");
+const stepHtml = (k, cls = "") => { const l = signLabel(k);
+  return `<span class="st ${cls}"><b>${l.kanji}</b><span>${l.roma}</span></span>`; };
+
+async function loadConfig() {
+  try { CONFIG = await (await fetch("/config")).json(); } catch (e) { setTimeout(loadConfig, 1000); return; }
+  SIGNMAP = {};
+  CONFIG.signs.forEach(x => SIGNMAP[x.key] = x);
+  EXTRA_SIGNS.forEach(x => SIGNMAP[x.key] = x);
+  // control tab: test buttons + jutsu cards
+  $("testrow").insertAdjacentHTML("afterbegin", CONFIG.jutsus.map(j =>
+    `<button data-test="${j.key}">${FX_ICO[j.fx] || "✨"} ${j.roma.replace(/ NO JUTSU!|!/g, "").toLowerCase()
+      .replace(/(^|[\s:])\S/g, m => m.toUpperCase())}</button>`).join(""));
+  $("testrow").querySelectorAll("[data-test]").forEach(b => b.onclick = () => cmd("test", b.dataset.test));
+  const groups = {};
+  (CONFIG.actions || []).forEach(a => {
+    if (/^(jutsu|text|fx):/.test(a.id)) return;
+    (groups[a.group] = groups[a.group] || []).push(a);
+  });
+  $("extras").innerHTML = Object.entries(groups).map(([g, list]) => `<div class="xg"><h3>${g}</h3><div class="row">${
+    list.map(a => `<button data-act="${a.id}">${a.name.replace(" (på/av)", "")}</button>`).join("")}</div></div>`).join("");
+  $("extras").querySelectorAll("[data-act]").forEach(b => b.onclick = () => cmd("action", b.dataset.act));
+  $("jutsus").innerHTML = CONFIG.jutsus.map(j =>
+    `<div class="g j" id="j-${j.key}"><div class="nm">${FX_ICO[j.fx] || "✨"} ${j.kanji}</div>
+     <span class="timer" id="t-${j.key}"></span>
+     <div class="how">${j.seqs.map(q => q.map(k => signLabel(k).roma).join(" → ")).join("<br>eller ")}</div></div>`).join("");
+  // handsigns tab
+  $("signs").innerHTML = [...CONFIG.signs, ...EXTRA_SIGNS].map(x => `
+    <div class="sg" id="sg-${x.key}">
+      ${SIGN_IMG[x.key] ? `<img loading="lazy" src="${IMG}${SIGN_IMG[x.key]}.jpg" alt="${x.roma}">`
+                        : `<div class="noimg">${x.ico || "✋"}</div>`}
+      <div class="lbl"><span class="kj">${x.kanji}</span><b>${x.roma}</b><span class="sv">${x.sv}</span></div>
+      ${x.how ? `<div class="how">${x.how}</div>` : ""}
+    </div>`).join("");
+  $("signs").querySelectorAll(".sg").forEach((el, i) => el.onclick = () => openLb(i));
+  const deep = INITIAL_HASH.match(/^#signs\/(\w+)/);           // e.g. #signs/tiger opens that sign
+  if (deep) { const i = allSigns().findIndex(x => x.key === deep[1]); if (i >= 0) openLb(i); }
+  $("jlist").innerHTML = CONFIG.jutsus.map(j => `
+    <div class="jr" id="jr-${j.key}">
+      <div><div class="jk">${FX_ICO[j.fx] || "✨"} ${j.kanji}</div><div class="jn">${j.roma}</div></div>
+      <div class="steps" id="js-${j.key}"></div>
+      <button data-test="${j.key}">▶ Testa</button>
+    </div>`).join("");
+  $("jlist").querySelectorAll("[data-test]").forEach(b => b.onclick = () => cmd("test", b.dataset.test));
+}
+
+// ---------------------------------------------------------------- lightbox (zoom on a sign)
+let lbIdx = -1;
+const allSigns = () => [...CONFIG.signs, ...EXTRA_SIGNS];
+function openLb(i) {
+  const list = allSigns();
+  lbIdx = (i + list.length) % list.length;
+  const x = list[lbIdx];
+  $("lb-img").classList.remove("zoomed");
+  $("lb-img").innerHTML = SIGN_IMG[x.key]
+    ? `<img src="${IMG}${SIGN_IMG[x.key]}.jpg" alt="${x.roma}">` : `<div class="noimg">${x.ico || "✋"}</div>`;
+  $("lb-kj").textContent = x.kanji;
+  $("lb-nm").textContent = `${x.roma}${x.sv ? " – " + x.sv : ""}`;
+  $("lb-how").textContent = x.how || "";
+  const used = CONFIG.jutsus.filter(j => j.seqs.some(q => q.includes(x.key))).map(j => j.kanji);
+  $("lb-used").textContent = used.length ? "Används i: " + used.join(", ") : "";
+  $("lb").classList.add("open");
+}
+function closeLb() { $("lb").classList.remove("open"); lbIdx = -1; }
+$("lb-prev").onclick = (e) => { e.stopPropagation(); openLb(lbIdx - 1); };
+$("lb-next").onclick = (e) => { e.stopPropagation(); openLb(lbIdx + 1); };
+$("lb-close").onclick = closeLb;
+$("lb").onclick = (e) => { if (e.target === $("lb")) closeLb(); };
+$("lb-img").onclick = (e) => {           // extra zoom on the clicked point
+  const img = $("lb-img").querySelector("img");
+  if (!img) return;
+  const box = $("lb-img");
+  if (box.classList.toggle("zoomed")) {
+    const r = img.getBoundingClientRect();
+    img.style.transformOrigin = `${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`;
+    img.style.transform = "scale(2.2)";
+  } else img.style.transform = "";
+};
+document.addEventListener("keydown", (e) => {
+  if (lbIdx < 0) return;
+  if (e.key === "Escape") closeLb();
+  else if (e.key === "ArrowLeft") openLb(lbIdx - 1);
+  else if (e.key === "ArrowRight") openLb(lbIdx + 1);
+});
+
+// ---------------------------------------------------------------- voice commands
+let vLoaded = false, vDirty = false;
+const esc = t => (t || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+function vRow(c = { phrase: "", action: "" }) {
+  const isText = (c.action || "").startsWith("text:");
+  const sel = isText ? "text:" : c.action;
+  const groups = {};
+  (CONFIG.actions || []).forEach(a => (groups[a.group || ""] = groups[a.group || ""] || []).push(a));
+  const opts = Object.entries(groups).map(([g, list]) => `<optgroup label="${g}">${list.map(a =>
+    `<option value="${a.id}" ${a.id === sel ? "selected" : ""}>${a.name}</option>`).join("")}</optgroup>`).join("");
+  const div = document.createElement("div");
+  div.className = "vrow";
+  div.innerHTML = `<input class="vphrase" placeholder="ord eller fras" value="${esc(c.phrase)}">
+    <select>${opts}</select><button title="Ta bort">✕</button>
+    <input class="vtext" placeholder="texten som ska visas" value="${esc(isText ? c.action.slice(5) : "")}" ${isText ? "" : "hidden"}>`;
+  const selEl = div.querySelector("select"), txt = div.querySelector(".vtext");
+  selEl.addEventListener("change", () => { txt.hidden = selEl.value !== "text:"; if (!txt.hidden) txt.focus(); });
+  div.querySelector("button").onclick = () => { div.remove(); vDirty = true; };
+  div.querySelectorAll("input,select").forEach(e => e.oninput = () => { vDirty = true; $("vsave").classList.add("primary"); });
+  $("vrows").appendChild(div);
+  return div;
+}
+$("vadd").onclick = () => { vRow().querySelector("input").focus(); vDirty = true; };
+$("vsave").onclick = () => {
+  const cmds = [...$("vrows").querySelectorAll(".vrow")].map(r => ({
+    phrase: r.querySelector(".vphrase").value.trim(),
+    action: r.querySelector("select").value === "text:" ? "text:" + r.querySelector(".vtext").value.trim()
+                                                        : r.querySelector("select").value }))
+    .filter(c => c.phrase && c.action !== "text:");
+  // reload the cleaned list from the app only once it has applied the save (avoids showing the old list)
+  vDirty = false; vLoaded = false; vWaitUntil = Date.now() + 1500;
+  cmd("voice_set", cmds).then(() => { $("vok").textContent = `✓ Sparat (${cmds.length} st)`;
+                                      setTimeout(() => $("vok").textContent = "", 3000); });
+};
+let vWaitUntil = 0, vSavedKey = "";
+function actionLabel(id) {
+  if (id.startsWith("text:")) return `💬 "${id.slice(5)}"`;
+  const a = (CONFIG.actions || []).find(x => x.id === id);
+  return a ? `${(a.group || "").split(" ")[0]} ${a.name}` : id;
+}
+function renderSaved(v) {
+  const key = JSON.stringify(v.commands);
+  if (key !== vSavedKey) {
+    vSavedKey = key;
+    $("vcount").textContent = v.commands.length;
+    $("vsaved").innerHTML = v.commands.length ? v.commands.map((c, i) => `<div class="vs" data-phrase="${esc(c.phrase)}">
+        <span class="w">🎤 ${esc(c.phrase)}</span><span class="a" title="${esc(actionLabel(c.action))}">→ ${esc(actionLabel(c.action))}</span>
+        <button data-run="${i}" title="Kör nu">▶</button></div>`).join("")
+      : `<div class="vempty">Inga sparade ord än. Lägg till nedan och tryck Spara.</div>`;
+    $("vsaved").querySelectorAll("[data-run]").forEach(b => b.onclick = () => cmd("action", v.commands[+b.dataset.run].action));
+    // show the trigger words on the Extras buttons too
+    document.querySelectorAll("#extras [data-act]").forEach(b => {
+      b.querySelector(".kw")?.remove();
+      const words = v.commands.filter(c => c.action === b.dataset.act).map(c => c.phrase);
+      if (words.length) b.insertAdjacentHTML("beforeend", `<span class="kw">🎤 ${esc(words.join(", "))}</span>`);
+    });
+  }
+  document.querySelectorAll("#vsaved .vs").forEach(r => r.classList.toggle("fired", !!v.heard && ` ${v.heard} `.includes(` ${r.dataset.phrase} `)));
+}
+$("mic-sw").onclick = () => cmd("voice_toggle");
+function renderVoice(v) {
+  if (!v) return;
+  $("mic-sw").classList.toggle("on", v.enabled);
+  $("mic-level").style.width = `${Math.round(v.level * 100)}%`;
+  $("heard").innerHTML = !v.enabled ? "Mikrofonen är av"
+    : v.error ? `⚠️ ${v.error}`
+    : v.heard ? `Hörde: <b>${v.heard}</b>` : `${v.state}…`;
+  if (CONFIG.actions) renderSaved(v);
+  if (!vLoaded && !vDirty && CONFIG.actions && Date.now() > vWaitUntil) {
+    $("vrows").innerHTML = "";
+    v.commands.forEach(c => vRow(c));
+    if (!v.commands.length) vRow();
+    vLoaded = true;
+  }
+  $("vrows").querySelectorAll(".vrow .vphrase").forEach(i =>
+    i.classList.toggle("unk", i.value.trim().toLowerCase().split(/\s+/).some(w => v.unknown.includes(w))));
+  const n = $("vnote");
+  if (v.unknown.length) {
+    n.className = "vnote warn";
+    n.textContent = `Okända ord för taligenkänningen: ${v.unknown.join(", ")}. De fungerar ändå med fri igenkänning, men mindre säkert. Engelska ord funkar bäst.`;
+  } else {
+    n.className = "vnote";
+    n.textContent = v.commands.length ? `Exakt läge: lyssnar bara efter dina ${v.commands.length} ord – snabbt och säkert. Accessoarer och filter slås av om du säger ordet igen.`
+      : "Skriv valfritt ord eller fras och välj vad som ska hända. Igenkänningen är engelsk och körs helt lokalt. Inget ljud lämnar datorn.";
+  }
+}
+
+// how far along each sequence the current history is (longest prefix matching the history's tail)
+function progress(seq, hist) {
+  for (let k = Math.min(seq.length, hist.length); k > 0; k--) {
+    let ok = true;
+    for (let i = 0; i < k; i++) if (seq[i] !== hist[hist.length - k + i]) { ok = false; break; }
+    if (ok) return k;
+  }
+  return 0;
+}
+
+function cmd(cmd, arg) {
+  return fetch("/cmd", { method: "POST", headers: { "Content-Type": "application/json" },
+                         body: JSON.stringify({ cmd, arg }) }).catch(() => {});
+}
+document.querySelectorAll("[data-test]").forEach(b => b.onclick = () => cmd("test", b.dataset.test));
+document.querySelectorAll("[data-toggle]").forEach(b => b.onclick = () => cmd("toggle", b.dataset.toggle));
+$("goto-signs").onclick = () => document.querySelector('[data-view="signs"]').click();
+$("vcam-retry").onclick = () => cmd("vcam_retry");
+$("quit").onclick = () => { cmd("quit"); $("offline").style.display = "grid"; };
+
+let fails = 0;
+async function poll() {
+  try {
+    const r = await fetch("/status", { cache: "no-store" });
+    const s = await r.json();
+    fails = 0;
+    $("offline").style.display = "none";
+    render(s);
+  } catch (e) {
+    if (++fails > 3) $("offline").style.display = "grid";
+  }
+  setTimeout(poll, 150);
+}
+
+function render(s) {
+  if (!("fps" in s)) return;
+  $("p-fps").textContent = `${s.fps} fps`;
+  $("p-cam").textContent = `📷 ${s.camera ?? "–"}`;
+  $("p-hands").textContent = `${s.hands} ${s.hands === 1 ? "hand" : "händer"}`;
+  const v = $("p-vcam");
+  v.textContent = s.vcam.ok ? "● sänder till virtuell kamera" : "○ ingen virtuell kamera";
+  v.className = "pill " + (s.vcam.ok ? "ok" : "bad");
+  $("vcam-status").textContent = s.vcam.ok ? "✅ Sänder" : "⚠️ Sänder inte";
+  $("vcam-status").style.color = s.vcam.ok ? "var(--ok)" : "var(--bad)";
+  $("vcam-detail").textContent = s.vcam.ok ? `Enhet: ${s.vcam.device}` : (s.vcam.error || "");
+  $("vcam-retry").style.display = s.vcam.ok ? "none" : "";
+
+  document.querySelectorAll("[data-toggle]").forEach(b => b.classList.toggle("on", !!s[b.dataset.toggle]));
+
+  GESTURES.forEach(([k]) => $("g-" + k).classList.toggle("on", s.gestures.includes(k)));
+  CONFIG.jutsus.forEach(j => {
+    const on = j.key in s.active, el = $("j-" + j.key);
+    if (!el) return;
+    el.classList.toggle("on", on);
+    $("t-" + j.key).textContent = on ? `${s.active[j.key].toFixed(1)} s` : "";
+    $("jr-" + j.key).classList.toggle("on", on);
+    // show the variant you are furthest along
+    let best = j.seqs[0], bp = -1;
+    j.seqs.forEach(q => { const p = progress(q, s.sequence); if (p > bp) { bp = p; best = q; } });
+    const row = (q, p) => q.map((k, i) => stepHtml(k, i < p ? "done" : (i === p && p > 0 ? "next" : "")))
+      .join('<span class="or">→</span>');
+    $("js-" + j.key).innerHTML = bp > 0 ? row(best, bp)
+      : j.seqs.map(q => row(q, 0)).join('<span class="or" style="margin:0 10px">eller</span>');
+  });
+
+  // live sign (model first, else our own two-hand rules)
+  const cur = s.sign_live ? s.sign_live.key : s.seal;
+  const conf = s.sign_live ? s.sign_live.score : (s.seal ? 1 : 0);
+  const l = cur ? signLabel(cur) : null;
+  const html = l ? `<div class="k">${l.kanji}</div><div class="r">${l.roma}</div><div class="muted">${l.sv || ""}</div>`
+                 : `<div class="k">–</div><div class="r muted">Gör ett sigill</div>`;
+  ["mini-sign", "big-sign"].forEach(id => { if ($(id).dataset.k !== (cur || "")) { $(id).innerHTML = html; $(id).dataset.k = cur || ""; } });
+  ["mini-conf", "big-conf"].forEach(id => $(id).style.width = `${Math.round(conf * 100)}%`);
+  document.querySelectorAll(".sg").forEach(e => e.classList.toggle("on", e.id === "sg-" + cur));
+  if (lbIdx >= 0) {
+    const hit = allSigns()[lbIdx].key === cur;
+    $("lb-live").classList.toggle("hit", hit);
+    $("lb-live").textContent = hit ? `✓ Modellen ser det! ${Math.round(conf * 100)} %`
+                                   : "Gör sigillet – det lyser grönt när modellen ser det";
+  }
+  $("big-seq").innerHTML = s.sequence.length ? s.sequence.map(k => stepHtml(k, "done")).join('<span class="or">→</span>')
+                                             : '<span class="muted">–</span>';
+
+  const tags = [];
+  s.gestures.forEach(g => tags.push(`<span class="tag hot">${(GESTURES.find(x => x[0] === g) || [, , g])[2]}</span>`));
+  if (s.seal) tags.push(`<span class="tag hot">sigill: ${signLabel(s.seal).kanji} ${signLabel(s.seal).roma}</span>`);
+  if (!s.enabled) tags.push(`<span class="tag">gester avstängda</span>`);
+  $("overlay").innerHTML = tags.join("");
+
+  const seq = s.sequence.map((x, i) => `<span class="chip ${i === s.sequence.length - 1 ? "now" : ""}">${signLabel(x).kanji} ${signLabel(x).roma}</span>`);
+  $("seq").innerHTML = seq.length ? seq.join('<span class="muted">→</span>') : '<span class="muted">–</span>';
+
+
+  renderVoice(s.voice);
+  const xt = (s.wear || []).map(w => `🎩 ${w}`).concat(s.filter ? [`🎨 ${s.filter}`] : [])
+    .concat(s.draw_mode ? [`✍️ ritläge · ${s.brush}`] : []);
+  $("overlay").insertAdjacentHTML("beforeend", xt.map(t => `<span class="tag hot">${t}</span>`).join(""));
+  const act = new Set(s.active_actions || []);
+  document.querySelectorAll("#extras [data-act]").forEach(b => b.classList.toggle("on", act.has(b.dataset.act)));
+  $("log").innerHTML = s.events.map(([t, txt]) =>
+    `<div><span class="t">${t < 60 ? t.toFixed(0) + " s" : Math.round(t / 60) + " min"}</span><span>${txt}</span></div>`).join("")
+    || '<span class="muted">Inget ännu – gör en gest!</span>';
+}
+$("stream").onerror = () => setTimeout(() => { $("stream").src = "/stream.mjpg?" + Date.now(); }, 1000);
+renderCatalog();
+loadConfig();
+poll();
+</script>
+</body>
+</html>

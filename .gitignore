@@ -1,0 +1,16 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Downloaded models (python tools/download_models.py)
+models/
+
+# Personal voice commands (created by the app)
+voice.json
+
+# Local scratch / test output
+*.log
+render_check.jpg
+out/
+.claude/settings.local.json

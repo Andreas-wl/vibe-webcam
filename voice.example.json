@@ -1,0 +1,9 @@
+{
+  "commands": [
+    {"phrase": "crown me", "action": "wear:crown"},
+    {"phrase": "look at me", "action": "screen:zoom"},
+    {"phrase": "make it rain", "action": "screen:money"},
+    {"phrase": "hello there", "action": "text:Hej allihop!"},
+    {"phrase": "draw", "action": "draw:toggle"}
+  ]
+}

@@ -1,0 +1,10 @@
+# Tested with Python 3.13 on Windows 11
+mediapipe==1.5.0
+opencv-python==5.1.0.95
+numpy==2.5.5
+pillow==13.0.0
+onnxruntime==1.32.0
+pyvirtualcam==0.15.0
+pygrabber==0.2 ; sys_platform == "win32"
+vosk==0.3.45
+sounddevice==0.5.6
